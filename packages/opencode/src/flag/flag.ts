@@ -51,6 +51,9 @@ export namespace Flag {
   export const OPENCODE_MODELS_URL = process.env["OPENCODE_MODELS_URL"]
   export const OPENCODE_MODELS_PATH = process.env["OPENCODE_MODELS_PATH"]
 
+  // Energy capture strategy: "sniffer" (fetch-level TransformStream) or "sdk" (patched AI SDK providerMetadata)
+  export const OPENCODE_ENERGY_CAPTURE = process.env["OPENCODE_ENERGY_CAPTURE"] ?? "sniffer"
+
   function number(key: string) {
     const value = process.env[key]
     if (!value) return undefined

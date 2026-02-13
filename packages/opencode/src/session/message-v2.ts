@@ -69,6 +69,29 @@ export namespace MessageV2 {
   })
   export type OutputFormat = z.infer<typeof Format>
 
+  export const Energy = z
+    .object({
+      wh: z.number().optional(),
+      kwh: z.number().optional(),
+      joules: z.number().optional(),
+      gCO2e: z.number().optional(),
+      source: z.enum(["measured", "estimated"]),
+      provider: z.string().optional(),
+      method: z.string().optional(),
+      gridIntensity: z
+        .object({
+          value: z.number(),
+          region: z.string(),
+          source: z.string().optional(),
+        })
+        .optional(),
+      raw: z.record(z.string(), z.unknown()).optional(),
+    })
+    .meta({
+      ref: "Energy",
+    })
+  export type Energy = z.infer<typeof Energy>
+
   const PartBase = z.object({
     id: z.string(),
     sessionID: z.string(),
@@ -249,6 +272,7 @@ export namespace MessageV2 {
         write: z.number(),
       }),
     }),
+    energy: Energy.optional(),
   }).meta({
     ref: "StepFinishPart",
   })
@@ -428,6 +452,7 @@ export namespace MessageV2 {
     structured: z.any().optional(),
     variant: z.string().optional(),
     finish: z.string().optional(),
+    energy: Energy.optional(),
   }).meta({
     ref: "AssistantMessage",
   })
@@ -465,6 +490,23 @@ export namespace MessageV2 {
         sessionID: z.string(),
         messageID: z.string(),
         partID: z.string(),
+      }),
+    ),
+    EnergyUpdated: BusEvent.define(
+      "message.energy.updated",
+      z.object({
+        sessionID: z.string(),
+        messageID: z.string(),
+        energy: Energy,
+        context: z.object({
+          modelID: z.string(),
+          providerID: z.string(),
+          tokens: z.object({
+            input: z.number(),
+            output: z.number(),
+            reasoning: z.number(),
+          }),
+        }),
       }),
     ),
   }

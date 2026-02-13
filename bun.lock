@@ -501,7 +501,9 @@
     "tree-sitter-bash",
   ],
   "patchedDependencies": {
+    "@ai-sdk/provider-utils@3.0.20": "patches/@ai-sdk%2Fprovider-utils@3.0.20.patch",
     "@standard-community/standard-openapi@0.2.9": "patches/@standard-community%2Fstandard-openapi@0.2.9.patch",
+    "@ai-sdk/openai-compatible@1.0.32": "patches/@ai-sdk%2Fopenai-compatible@1.0.32.patch",
   },
   "overrides": {
     "@types/bun": "catalog:",

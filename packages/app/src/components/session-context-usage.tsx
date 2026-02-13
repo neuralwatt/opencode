@@ -8,6 +8,7 @@ import { useLayout } from "@/context/layout"
 import { useSync } from "@/context/sync"
 import { useLanguage } from "@/context/language"
 import { getSessionContextMetrics } from "@/components/session/session-context-metrics"
+import { formatWh } from "@opencode-ai/util/energy"
 
 interface SessionContextUsageProps {
   variant?: "button" | "indicator"
@@ -47,6 +48,7 @@ export function SessionContextUsage(props: SessionContextUsageProps) {
 
   const metrics = createMemo(() => getSessionContextMetrics(messages(), sync.data.provider.all))
   const context = createMemo(() => metrics().context)
+  const energy = createMemo(() => metrics().energy)
   const cost = createMemo(() => {
     return usd().format(metrics().totalCost)
   })
@@ -86,6 +88,22 @@ export function SessionContextUsage(props: SessionContextUsageProps) {
         <span class="text-text-invert-strong">{cost()}</span>
         <span class="text-text-invert-base">{language.t("context.usage.cost")}</span>
       </div>
+      <Show when={energy()?.wh != null && energy()}>
+        {(e) => (
+          <>
+            <div class="flex items-center gap-2">
+              <span class="text-text-invert-strong">{formatWh(e().wh ?? 0)}</span>
+              <span class="text-text-invert-base">{language.t("context.usage.energy")}</span>
+            </div>
+            <Show when={e().gCO2e != null}>
+              <div class="flex items-center gap-2">
+                <span class="text-text-invert-strong">{(e().gCO2e ?? 0).toPrecision(3)} gCO₂e</span>
+                <span class="text-text-invert-base">({e().source})</span>
+              </div>
+            </Show>
+          </>
+        )}
+      </Show>
     </div>
   )
 

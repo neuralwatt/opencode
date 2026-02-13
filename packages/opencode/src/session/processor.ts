@@ -15,6 +15,8 @@ import { Config } from "@/config/config"
 import { SessionCompaction } from "./compaction"
 import { PermissionNext } from "@/permission/next"
 import { Question } from "@/question"
+import { accumulateEnergy } from "@opencode-ai/util/energy"
+import { EnergyCapture } from "@/provider/energy"
 
 export namespace SessionProcessor {
   const DOOM_LOOP_THRESHOLD = 3
@@ -242,6 +244,51 @@ export namespace SessionProcessor {
                   input.assistantMessage.finish = value.finishReason
                   input.assistantMessage.cost += usage.cost
                   input.assistantMessage.tokens = usage.tokens
+
+                  // If no measured energy from provider, call plugin for estimate
+                  let stepEnergy = usage.energy
+                  if (!stepEnergy) {
+                    const estimateOutput = await Plugin.trigger(
+                      "message.energy.estimate",
+                      {
+                        sessionID: input.sessionID,
+                        messageID: input.assistantMessage.id,
+                        modelID: input.model.id,
+                        providerID: input.model.providerID,
+                        tokens: usage.tokens,
+                      },
+                      { energy: undefined },
+                    )
+                    if (estimateOutput.energy) {
+                      stepEnergy = estimateOutput.energy
+                    }
+                  }
+
+                  // Let plugins enhance energy data (e.g., add grid intensity, log)
+                  if (stepEnergy) {
+                    const enhancedOutput = await Plugin.trigger(
+                      "message.energy",
+                      {
+                        sessionID: input.sessionID,
+                        messageID: input.assistantMessage.id,
+                        modelID: input.model.id,
+                        providerID: input.model.providerID,
+                        tokens: usage.tokens,
+                      },
+                      { energy: stepEnergy },
+                    )
+                    stepEnergy = enhancedOutput.energy
+                  }
+
+                  // Accumulate energy across steps on the assistant message.
+                  // TODO: When accumulating across steps, metadata (source, provider, method)
+                  // comes from the last step. If steps mix measured + estimated sources, this
+                  // may be misleading. Consider a "mixed" source value for upstream.
+                  if (stepEnergy) {
+                    input.assistantMessage.energy = input.assistantMessage.energy
+                      ? accumulateEnergy(input.assistantMessage.energy, stepEnergy)
+                      : stepEnergy
+                  }
                   await Session.updatePart({
                     id: Identifier.ascending("part"),
                     reason: value.finishReason,
@@ -251,8 +298,27 @@ export namespace SessionProcessor {
                     type: "step-finish",
                     tokens: usage.tokens,
                     cost: usage.cost,
+                    energy: stepEnergy,
                   })
                   await Session.updateMessage(input.assistantMessage)
+                  // Publish per-step energy (not the accumulated message total).
+                  // Plugins can read the full accumulated total from the message itself.
+                  if (stepEnergy) {
+                    Bus.publish(MessageV2.Event.EnergyUpdated, {
+                      sessionID: input.sessionID,
+                      messageID: input.assistantMessage.id,
+                      energy: stepEnergy,
+                      context: {
+                        modelID: input.model.id,
+                        providerID: input.model.providerID,
+                        tokens: {
+                          input: usage.tokens.input,
+                          output: usage.tokens.output,
+                          reasoning: usage.tokens.reasoning,
+                        },
+                      },
+                    })
+                  }
                   if (snapshot) {
                     const patch = await Snapshot.patch(snapshot)
                     if (patch.files.length) {
@@ -337,6 +403,9 @@ export namespace SessionProcessor {
               if (needsCompaction) break
             }
           } catch (e: any) {
+            // Discard any energy captured by the sniffer so it doesn't
+            // leak to the next request on success.
+            EnergyCapture.discard(undefined)
             log.error("process", {
               error: e,
               stack: JSON.stringify(e.stack),

@@ -24,6 +24,7 @@ import { PermissionNext } from "@/permission/next"
 import { Global } from "@/global"
 import type { LanguageModelV2Usage } from "@ai-sdk/provider"
 import { iife } from "@/util/iife"
+import { EnergyCapture } from "@/provider/energy"
 
 export namespace Session {
   const log = Log.create({ service: "session" })
@@ -500,6 +501,26 @@ export namespace Session {
         input.model.cost?.experimentalOver200K && tokens.input + tokens.cache.read > 200_000
           ? input.model.cost.experimentalOver200K
           : input.model.cost
+
+      // Read energy from the appropriate capture path based on feature flag.
+      let energy: MessageV2.Energy | undefined
+      const captureMode = Flag.OPENCODE_ENERGY_CAPTURE
+      if (captureMode === "sdk") {
+        // SDK path: energy flows through providerMetadata.energy from patched AI SDK
+        const rawEnergy = (input.metadata as Record<string, any>)?.energy
+        if (rawEnergy && typeof rawEnergy === "object") {
+          energy = EnergyCapture.parseProviderMetadataEnergy(rawEnergy as Record<string, unknown>)
+        }
+        log.info("getUsage energy", { path: "sdk", found: !!energy, provider: energy?.provider })
+      } else {
+        // Sniffer path: energy captured from raw SSE bytes via global store.
+        // Uses global key (undefined) because sessionID isn't available in getUsage's
+        // input contract. This is safe because OpenCode processes one LLM request at a
+        // time per process — the global store won't have conflicting entries.
+        energy = EnergyCapture.consume(undefined)
+        log.info("getUsage energy", { path: "sniffer", found: !!energy, provider: energy?.provider })
+      }
+
       return {
         cost: safe(
           new Decimal(0)
@@ -513,6 +534,7 @@ export namespace Session {
             .toNumber(),
         ),
         tokens,
+        energy,
       }
     },
   )

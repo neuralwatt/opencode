@@ -201,6 +201,24 @@ export type ApiError = {
   }
 }
 
+export type Energy = {
+  wh?: number
+  kwh?: number
+  joules?: number
+  gCO2e?: number
+  source: "measured" | "estimated"
+  provider?: string
+  method?: string
+  gridIntensity?: {
+    value: number
+    region: string
+    source?: string
+  }
+  raw?: {
+    [key: string]: unknown
+  }
+}
+
 export type AssistantMessage = {
   id: string
   sessionID: string
@@ -241,6 +259,7 @@ export type AssistantMessage = {
   structured?: unknown
   variant?: string
   finish?: string
+  energy?: Energy
 }
 
 export type Message = UserMessage | AssistantMessage
@@ -455,6 +474,7 @@ export type StepFinishPart = {
       write: number
     }
   }
+  energy?: Energy
 }
 
 export type SnapshotPart = {
@@ -535,6 +555,24 @@ export type EventMessagePartRemoved = {
     sessionID: string
     messageID: string
     partID: string
+  }
+}
+
+export type EventMessageEnergyUpdated = {
+  type: "message.energy.updated"
+  properties: {
+    sessionID: string
+    messageID: string
+    energy: Energy
+    context: {
+      modelID: string
+      providerID: string
+      tokens: {
+        input: number
+        output: number
+        reasoning: number
+      }
+    }
   }
 }
 
@@ -949,6 +987,7 @@ export type Event =
   | EventMessageRemoved
   | EventMessagePartUpdated
   | EventMessagePartRemoved
+  | EventMessageEnergyUpdated
   | EventPermissionAsked
   | EventPermissionReplied
   | EventSessionStatus

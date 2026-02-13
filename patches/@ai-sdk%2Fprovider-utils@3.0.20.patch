@@ -1,0 +1,72 @@
+diff --git a/dist/index.js b/dist/index.js
+index 68eb138a9a75f8d0f17acc6f9d02387c353ad9f0..fb1ac92b0ee4400e8304f4727af66901a2895f9e 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -758,9 +758,10 @@ function isParsableJson(input) {
+ var import_stream = require("eventsource-parser/stream");
+ function parseJsonEventStream({
+   stream,
+-  schema
++  schema,
++  onComment
+ }) {
+-  return stream.pipeThrough(new TextDecoderStream()).pipeThrough(new import_stream.EventSourceParserStream()).pipeThrough(
++  return stream.pipeThrough(new TextDecoderStream()).pipeThrough(new import_stream.EventSourceParserStream({ onComment })).pipeThrough(
+     new TransformStream({
+       async transform({ data }, controller) {
+         if (data === "[DONE]") {
+@@ -1047,7 +1048,7 @@ var createJsonErrorResponseHandler = ({
+     };
+   }
+ };
+-var createEventSourceResponseHandler = (chunkSchema) => async ({ response }) => {
++var createEventSourceResponseHandler = (chunkSchema, options) => async ({ response }) => {
+   const responseHeaders = extractResponseHeaders(response);
+   if (response.body == null) {
+     throw new import_provider11.EmptyResponseBodyError({});
+@@ -1056,7 +1057,8 @@ var createEventSourceResponseHandler = (chunkSchema) => async ({ response }) =>
+     responseHeaders,
+     value: parseJsonEventStream({
+       stream: response.body,
+-      schema: chunkSchema
++      schema: chunkSchema,
++      onComment: options?.onComment
+     })
+   };
+ };
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 79071b0c6c54aab508c78b4707e7d8ae019a7315..77989dab03078788a5ceb2388cbdf63a5694dcab 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -670,9 +670,10 @@ import {
+ } from "eventsource-parser/stream";
+ function parseJsonEventStream({
+   stream,
+-  schema
++  schema,
++  onComment
+ }) {
+-  return stream.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream()).pipeThrough(
++  return stream.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream({ onComment })).pipeThrough(
+     new TransformStream({
+       async transform({ data }, controller) {
+         if (data === "[DONE]") {
+@@ -959,7 +960,7 @@ var createJsonErrorResponseHandler = ({
+     };
+   }
+ };
+-var createEventSourceResponseHandler = (chunkSchema) => async ({ response }) => {
++var createEventSourceResponseHandler = (chunkSchema, options) => async ({ response }) => {
+   const responseHeaders = extractResponseHeaders(response);
+   if (response.body == null) {
+     throw new EmptyResponseBodyError({});
+@@ -968,7 +969,8 @@ var createEventSourceResponseHandler = (chunkSchema) => async ({ response }) =>
+     responseHeaders,
+     value: parseJsonEventStream({
+       stream: response.body,
+-      schema: chunkSchema
++      schema: chunkSchema,
++      onComment: options?.onComment
+     })
+   };
+ };

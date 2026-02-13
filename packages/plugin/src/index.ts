@@ -224,4 +224,49 @@ export interface Hooks {
     input: { sessionID: string; messageID: string; partID: string },
     output: { text: string },
   ) => Promise<void>
+  /**
+   * Called when provider doesn't supply measured energy data.
+   * Plugins can provide custom energy estimates based on model/token info.
+   */
+  "message.energy.estimate"?: (
+    input: EnergyHookInput,
+    output: { energy?: EnergyData },
+  ) => Promise<void>
+  /**
+   * Called after energy is determined (measured or estimated).
+   * Plugins can enhance with grid intensity, log to external services, etc.
+   *
+   * Note: `region` is currently not populated by the processor — it is reserved
+   * for future use when providers or configuration expose datacenter region.
+   * Plugins that need region should fall back to a default (see docs/examples/energy-plugin.ts).
+   */
+  "message.energy"?: (
+    input: EnergyHookInput & { region?: string },
+    output: { energy: EnergyData },
+  ) => Promise<void>
+}
+
+export type EnergyHookInput = {
+  sessionID: string
+  messageID: string
+  modelID: string
+  providerID: string
+  tokens: { input: number; output: number; reasoning: number; cache: { read: number; write: number } }
+}
+
+/**
+ * Energy data shape for plugin hooks.
+ * Canonical schema: packages/opencode/src/session/message-v2.ts (MessageV2.Energy Zod object).
+ * Keep this shape in sync when the Zod schema changes.
+ */
+export type EnergyData = {
+  wh?: number
+  kwh?: number
+  joules?: number
+  gCO2e?: number
+  source: "measured" | "estimated"
+  provider?: string
+  method?: string
+  gridIntensity?: { value: number; region: string; source?: string }
+  raw?: Record<string, unknown>
 }

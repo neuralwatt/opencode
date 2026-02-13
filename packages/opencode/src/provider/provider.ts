@@ -14,6 +14,7 @@ import { Env } from "../env"
 import { Instance } from "../project/instance"
 import { Flag } from "../flag/flag"
 import { iife } from "@/util/iife"
+import { EnergyCapture } from "./energy"
 
 // Direct imports for bundled providers
 import { createAmazonBedrock, type AmazonBedrockProviderSettings } from "@ai-sdk/amazon-bedrock"
@@ -1043,11 +1044,25 @@ export namespace Provider {
           }
         }
 
-        return fetchFn(input, {
+        const response = await fetchFn(input, {
           ...opts,
           // @ts-ignore see here: https://github.com/oven-sh/bun/issues/16682
           timeout: false,
         })
+
+        // When using the sniffer capture mode, wrap SSE responses with
+        // a TransformStream that intercepts `: energy` SSE comments
+        // (Neuralwatt) and `impact` fields in data chunks (GreenPT)
+        // without modifying the bytes flowing to the AI SDK consumer.
+        // When using the sdk capture mode, the patched AI SDK handles
+        // energy capture natively via providerMetadata.energy.
+        if (Flag.OPENCODE_ENERGY_CAPTURE === "sniffer") {
+          const contentType = response.headers.get("content-type") || ""
+          if (contentType.includes("text/event-stream")) {
+            return EnergyCapture.wrapResponse(response)
+          }
+        }
+        return response
       }
 
       const bundledFn = BUNDLED_PROVIDERS[model.api.npm]

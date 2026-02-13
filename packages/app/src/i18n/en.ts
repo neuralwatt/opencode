@@ -360,12 +360,17 @@ export const dict = {
   "context.stats.userMessages": "User Messages",
   "context.stats.assistantMessages": "Assistant Messages",
   "context.stats.totalCost": "Total Cost",
+  "context.stats.energy": "Energy",
+  "context.stats.carbon": "Carbon (gCO\u2082e)",
+  "context.stats.energySource": "Energy Source",
+  "context.stats.energyProvider": "Energy Provider",
   "context.stats.sessionCreated": "Session Created",
   "context.stats.lastActivity": "Last Activity",
 
   "context.usage.tokens": "Tokens",
   "context.usage.usage": "Usage",
   "context.usage.cost": "Cost",
+  "context.usage.energy": "Energy",
   "context.usage.clickToView": "Click to view context",
   "context.usage.view": "View context usage",
 

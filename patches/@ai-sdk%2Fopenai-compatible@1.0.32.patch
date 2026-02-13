@@ -1,0 +1,178 @@
+diff --git a/dist/index.js b/dist/index.js
+index 210819172d611c64900564de97c1f23c5f5c132f..4cad365baf89591fea3694fa7375010b1fb56262 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -480,6 +480,7 @@ var OpenAICompatibleChatLanguageModel = class {
+       stream_options: this.config.includeUsage ? { include_usage: true } : void 0
+     };
+     const metadataExtractor = (_a = this.config.metadataExtractor) == null ? void 0 : _a.createStreamExtractor();
++    let capturedEnergy = void 0;
+     const { responseHeaders, value: response } = await (0, import_provider_utils2.postJsonToApi)({
+       url: this.config.url({
+         path: "/chat/completions",
+@@ -489,7 +490,27 @@ var OpenAICompatibleChatLanguageModel = class {
+       body,
+       failedResponseHandler: this.failedResponseHandler,
+       successfulResponseHandler: (0, import_provider_utils2.createEventSourceResponseHandler)(
+-        this.chunkSchema
++        this.chunkSchema,
++        {
++          onComment: (comment) => {
++            if (comment.startsWith("energy ")) {
++              try {
++                const data = JSON.parse(comment.slice(7));
++                const joules = typeof data.energy_joules === "number" ? data.energy_joules : void 0;
++                const kwh = typeof data.energy_kwh === "number" ? data.energy_kwh : void 0;
++                capturedEnergy = {
++                  wh: kwh !== void 0 ? kwh * 1000 : joules !== void 0 ? joules / 3600 : void 0,
++                  kwh,
++                  joules,
++                  source: "measured",
++                  provider: "neuralwatt",
++                  method: typeof data.attribution_method === "string" ? data.attribution_method : void 0,
++                  raw: data
++                };
++              } catch (e) {
++                console.warn("[openai-compatible] failed to parse energy SSE comment:", e);
++              }
++            }
++          }
++        }
+       ),
+       abortSignal: options.abortSignal,
+       fetch: this.config.fetch
+@@ -568,6 +589,26 @@ var OpenAICompatibleChatLanguageModel = class {
+                 usage.promptTokensDetails.cachedTokens = prompt_tokens_details == null ? void 0 : prompt_tokens_details.cached_tokens;
+               }
+             }
++            if (value.impact != null && typeof value.impact === "object") {
++              const impact = value.impact;
++              const impactEnergy = impact.energy;
++              const emissions = impact.emissions;
++              const energy = { source: "measured", provider: "greenpt", raw: impact };
++              if (impactEnergy != null && typeof impactEnergy.total === "number") {
++                if (impactEnergy.unit === "Wms") {
++                  const wms = impactEnergy.total;
++                  energy.wh = wms / 3600000;
++                  energy.kwh = wms / 3600000000;
++                  energy.joules = wms / 1000;
++                }
++              }
++              if (emissions != null && typeof emissions.total === "number") {
++                if (emissions.unit === "ugCO2e") {
++                  energy.gCO2e = emissions.total / 1000000;
++                }
++              }
++              capturedEnergy = energy;
++            }
+             const choice = value.choices[0];
+             if ((choice == null ? void 0 : choice.finish_reason) != null) {
+               finishReason = mapOpenAICompatibleFinishReason(
+@@ -713,6 +754,9 @@ var OpenAICompatibleChatLanguageModel = class {
+               [providerOptionsName]: {},
+               ...metadataExtractor == null ? void 0 : metadataExtractor.buildMetadata()
+             };
++            if (capturedEnergy != null) {
++              providerMetadata.energy = capturedEnergy;
++            }
+             if (usage.completionTokensDetails.acceptedPredictionTokens != null) {
+               providerMetadata[providerOptionsName].acceptedPredictionTokens = usage.completionTokensDetails.acceptedPredictionTokens;
+             }
+@@ -807,7 +851,7 @@ var createOpenAICompatibleChatChunkSchema = (errorSchema) => import_v43.z.union(
+       })
+     ),
+     usage: openaiCompatibleTokenUsageSchema
+-  }),
++  }).passthrough(),
+   errorSchema
+ ]);
+ 
+diff --git a/dist/index.mjs b/dist/index.mjs
+index e6f9923d1d91f832d8a15d126b900a7f5303d767..6d37e380bbea33ee4d6b0372704d523a147e0ab7 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -464,6 +464,7 @@ var OpenAICompatibleChatLanguageModel = class {
+       stream_options: this.config.includeUsage ? { include_usage: true } : void 0
+     };
+     const metadataExtractor = (_a = this.config.metadataExtractor) == null ? void 0 : _a.createStreamExtractor();
++    let capturedEnergy = void 0;
+     const { responseHeaders, value: response } = await postJsonToApi({
+       url: this.config.url({
+         path: "/chat/completions",
+@@ -473,7 +474,27 @@ var OpenAICompatibleChatLanguageModel = class {
+       body,
+       failedResponseHandler: this.failedResponseHandler,
+       successfulResponseHandler: createEventSourceResponseHandler(
+-        this.chunkSchema
++        this.chunkSchema,
++        {
++          onComment: (comment) => {
++            if (comment.startsWith("energy ")) {
++              try {
++                const data = JSON.parse(comment.slice(7));
++                const joules = typeof data.energy_joules === "number" ? data.energy_joules : void 0;
++                const kwh = typeof data.energy_kwh === "number" ? data.energy_kwh : void 0;
++                capturedEnergy = {
++                  wh: kwh !== void 0 ? kwh * 1000 : joules !== void 0 ? joules / 3600 : void 0,
++                  kwh,
++                  joules,
++                  source: "measured",
++                  provider: "neuralwatt",
++                  method: typeof data.attribution_method === "string" ? data.attribution_method : void 0,
++                  raw: data
++                };
++              } catch (e) {
++                console.warn("[openai-compatible] failed to parse energy SSE comment:", e);
++              }
++            }
++          }
++        }
+       ),
+       abortSignal: options.abortSignal,
+       fetch: this.config.fetch
+@@ -552,6 +573,26 @@ var OpenAICompatibleChatLanguageModel = class {
+                 usage.promptTokensDetails.cachedTokens = prompt_tokens_details == null ? void 0 : prompt_tokens_details.cached_tokens;
+               }
+             }
++            if (value.impact != null && typeof value.impact === "object") {
++              const impact = value.impact;
++              const impactEnergy = impact.energy;
++              const emissions = impact.emissions;
++              const energy = { source: "measured", provider: "greenpt", raw: impact };
++              if (impactEnergy != null && typeof impactEnergy.total === "number") {
++                if (impactEnergy.unit === "Wms") {
++                  const wms = impactEnergy.total;
++                  energy.wh = wms / 3600000;
++                  energy.kwh = wms / 3600000000;
++                  energy.joules = wms / 1000;
++                }
++              }
++              if (emissions != null && typeof emissions.total === "number") {
++                if (emissions.unit === "ugCO2e") {
++                  energy.gCO2e = emissions.total / 1000000;
++                }
++              }
++              capturedEnergy = energy;
++            }
+             const choice = value.choices[0];
+             if ((choice == null ? void 0 : choice.finish_reason) != null) {
+               finishReason = mapOpenAICompatibleFinishReason(
+@@ -697,6 +738,9 @@ var OpenAICompatibleChatLanguageModel = class {
+               [providerOptionsName]: {},
+               ...metadataExtractor == null ? void 0 : metadataExtractor.buildMetadata()
+             };
++            if (capturedEnergy != null) {
++              providerMetadata.energy = capturedEnergy;
++            }
+             if (usage.completionTokensDetails.acceptedPredictionTokens != null) {
+               providerMetadata[providerOptionsName].acceptedPredictionTokens = usage.completionTokensDetails.acceptedPredictionTokens;
+             }
+@@ -791,7 +835,7 @@ var createOpenAICompatibleChatChunkSchema = (errorSchema) => z3.union([
+       })
+     ),
+     usage: openaiCompatibleTokenUsageSchema
+-  }),
++  }).passthrough(),
+   errorSchema
+ ]);
+ 

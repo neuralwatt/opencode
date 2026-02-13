@@ -1,4 +1,7 @@
-import type { AssistantMessage, Message } from "@opencode-ai/sdk/v2/client"
+import type { AssistantMessage, Energy, Message } from "@opencode-ai/sdk/v2/client"
+import { getSessionEnergy } from "@opencode-ai/util/energy"
+
+export type { Energy }
 
 type Provider = {
   id: string
@@ -32,6 +35,7 @@ type Context = {
 type Metrics = {
   totalCost: number
   context: Context | undefined
+  energy: Energy | undefined
 }
 
 const tokenTotal = (msg: AssistantMessage) => {
@@ -50,7 +54,9 @@ const lastAssistantWithTokens = (messages: Message[]) => {
 const build = (messages: Message[] = [], providers: Provider[] = []): Metrics => {
   const totalCost = messages.reduce((sum, msg) => sum + (msg.role === "assistant" ? msg.cost : 0), 0)
   const message = lastAssistantWithTokens(messages)
-  if (!message) return { totalCost, context: undefined }
+  if (!message) return { totalCost, context: undefined, energy: undefined }
+
+  const energy = getSessionEnergy(messages) as Energy | undefined
 
   const provider = providers.find((item) => item.id === message.providerID)
   const model = provider?.models[message.modelID]
@@ -74,6 +80,7 @@ const build = (messages: Message[] = [], providers: Provider[] = []): Metrics =>
       total,
       usage: limit ? Math.round((total / limit) * 100) : null,
     },
+    energy,
   }
 }
 

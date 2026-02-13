@@ -15,6 +15,7 @@ import { useLanguage } from "@/context/language"
 import { getSessionContextMetrics } from "./session-context-metrics"
 import { estimateSessionContextBreakdown, type SessionContextBreakdownKey } from "./session-context-breakdown"
 import { createSessionContextFormatter } from "./session-context-format"
+import { formatWh } from "@opencode-ai/util/energy"
 
 interface SessionContextTabProps {
   messages: () => Message[]
@@ -106,6 +107,7 @@ export function SessionContextTab(props: SessionContextTabProps) {
 
   const metrics = createMemo(() => getSessionContextMetrics(props.messages(), sync.data.provider.all))
   const ctx = createMemo(() => metrics().context)
+  const energy = createMemo(() => metrics().energy)
   const formatter = createMemo(() => createSessionContextFormatter(language.locale()))
 
   const cost = createMemo(() => {
@@ -254,6 +256,21 @@ export function SessionContextTab(props: SessionContextTabProps) {
             {(stat) => <Stat label={language.t(stat.label as Parameters<typeof language.t>[0])} value={stat.value()} />}
           </For>
         </div>
+
+        <Show when={energy()}>
+          {(e) => (
+            <div class="grid grid-cols-1 @[32rem]:grid-cols-2 gap-4">
+              <Stat label={language.t("context.stats.energy")} value={formatWh(e().wh ?? 0)} />
+              <Show when={e().gCO2e != null}>
+                <Stat label={language.t("context.stats.carbon")} value={(e().gCO2e ?? 0).toPrecision(3) + " gCO\u2082e"} />
+              </Show>
+              <Stat label={language.t("context.stats.energySource")} value={e().source} />
+              <Show when={e().provider}>
+                <Stat label={language.t("context.stats.energyProvider")} value={e().provider ?? "\u2014"} />
+              </Show>
+            </div>
+          )}
+        </Show>
 
         <Show when={breakdown().length > 0}>
           <div class="flex flex-col gap-2">

@@ -11,6 +11,7 @@ import { useKeybind } from "../../context/keybind"
 import { useDirectory } from "../../context/directory"
 import { useKV } from "../../context/kv"
 import { TodoItem } from "../../component/todo-item"
+import { getSessionEnergy, formatWh } from "@opencode-ai/util/energy"
 
 export function Sidebar(props: { sessionID: string; overlay?: boolean }) {
   const sync = useSync()
@@ -47,6 +48,8 @@ export function Sidebar(props: { sessionID: string; overlay?: boolean }) {
       currency: "USD",
     }).format(total)
   })
+
+  const totalEnergy = createMemo(() => getSessionEnergy(messages()))
 
   const context = createMemo(() => {
     const last = messages().findLast((x) => x.role === "assistant" && x.tokens.output > 0) as AssistantMessage
@@ -97,6 +100,13 @@ export function Sidebar(props: { sessionID: string; overlay?: boolean }) {
               <text fg={theme.textMuted}>{context()?.tokens ?? 0} tokens</text>
               <text fg={theme.textMuted}>{context()?.percentage ?? 0}% used</text>
               <text fg={theme.textMuted}>{cost()} spent</text>
+              <Show when={totalEnergy()}>
+                {(e) => (
+                  <text fg={theme.textMuted}>
+                    {formatWh(e().wh ?? 0)} ({e().provider ?? e().source})
+                  </text>
+                )}
+              </Show>
             </box>
             <Show when={mcpEntries().length > 0}>
               <box>
